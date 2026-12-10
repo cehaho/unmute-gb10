@@ -1,0 +1,26 @@
+# Copie de unmute-src/services/moshi-server/configs/tts.toml avec un écart (voix), montée dans le service tts.
+static_dir = "./static/"
+log_dir = "/tmp/unmute_logs"
+instance_name = "tts"
+authorized_ids = ["public_token"]
+
+[modules.tts_py]
+type = "Py"
+path = "/api/tts_streaming"
+text_tokenizer_file = "hf://kyutai/tts-1.6b-en_fr/tokenizer_spm_8k_en_fr_audio.model"
+# A higher batch size allows you to serve more users at once, but with a higher latency and memory usage.
+batch_size = 2
+text_bos_token = 1
+
+[modules.tts_py.py]
+log_folder = "/tmp/unmute_logs"
+# Écart local (GB10) : voix lues dans /voices, rempli au démarrage par start.sh avec les seuls
+# dossiers autorisés (variable KYUTAI_VOICE_PATTERNS du compose). Jamais expresso/ ni ears/ (non commercial).
+voice_folder = "/voices"
+default_voice = "cml-tts/fr/1406_1028_000009-0003.wav"
+cfg_coef = 2.0
+cfg_is_no_text = true
+padding_between = 1
+# Écart local : débit de parole. Négatif = moins de pauses = plus rapide ; positif = plus lent ; 0 = amont.
+padding_bonus = -2.0
+n_q = 24

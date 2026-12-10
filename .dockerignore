@@ -1,0 +1,4 @@
+# Contexte de construction de moshi-server-arm64 : seuls ces fichiers sont utiles.
+*
+!moshi-server-arm64/
+!unmute-src/services/moshi-server/configs/

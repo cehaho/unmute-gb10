@@ -1,0 +1,43 @@
+diff --git a/unmute/kyutai_constants.py b/unmute/kyutai_constants.py
+index 5474a23..109fa76 100644
+--- a/unmute/kyutai_constants.py
++++ b/unmute/kyutai_constants.py
+@@ -11,6 +11,9 @@ TTS_SERVER = http_to_ws(os.environ.get("KYUTAI_TTS_URL", "ws://localhost:8089"))
+ LLM_SERVER = os.environ.get("KYUTAI_LLM_URL", "http://localhost:8091")
+ KYUTAI_LLM_MODEL = os.environ.get("KYUTAI_LLM_MODEL")
+ KYUTAI_LLM_API_KEY = os.environ.get("KYUTAI_LLM_API_KEY")
++# Ajout local (GB10) : si défini (ex. "none"), envoyé au LLM dans chaque requête d'Unmute
++# pour régler ou couper le raisonnement. Non défini = comportement amont.
++KYUTAI_LLM_REASONING_EFFORT = os.environ.get("KYUTAI_LLM_REASONING_EFFORT") or None
+ VOICE_CLONING_SERVER = os.environ.get(
+     "KYUTAI_VOICE_CLONING_URL", "http://localhost:8092"
+ )
+diff --git a/unmute/llm/llm_utils.py b/unmute/llm/llm_utils.py
+index 0c02905..28e3ad8 100644
+--- a/unmute/llm/llm_utils.py
++++ b/unmute/llm/llm_utils.py
+@@ -7,7 +7,11 @@ from openai import AsyncOpenAI, OpenAI
+ 
+ from unmute.kyutai_constants import LLM_SERVER
+ 
+-from ..kyutai_constants import KYUTAI_LLM_API_KEY, KYUTAI_LLM_MODEL
++from ..kyutai_constants import (
++    KYUTAI_LLM_API_KEY,
++    KYUTAI_LLM_MODEL,
++    KYUTAI_LLM_REASONING_EFFORT,
++)
+ 
+ INTERRUPTION_CHAR = "—"  # em-dash
+ USER_SILENCE_MARKER = "..."
+@@ -145,6 +149,11 @@ class VLLMStream:
+             messages=cast(Any, messages),  # Cast and hope for the best
+             stream=True,
+             temperature=self.temperature,
++            extra_body=(
++                {"reasoning_effort": KYUTAI_LLM_REASONING_EFFORT}
++                if KYUTAI_LLM_REASONING_EFFORT
++                else None
++            ),
+         )
+ 
+         async with stream:

@@ -1,0 +1,39 @@
+# Routage et certificat de Traefik pour Unmute (fichier lu par le service traefik).
+# Pas d'accès au socket Docker : les routes sont fixées ici.
+http:
+  routers:
+    backend:
+      rule: "PathPrefix(`/api`)"
+      priority: 100
+      entryPoints: [websecure]
+      middlewares: [strip-api]
+      service: backend
+      tls: {}
+    frontend:
+      rule: "PathPrefix(`/`)"
+      priority: 10
+      entryPoints: [websecure]
+      service: frontend
+      tls: {}
+  middlewares:
+    strip-api:
+      stripPrefix:
+        prefixes: ["/api"]
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: "http://backend:80"
+    frontend:
+      loadBalancer:
+        servers:
+          - url: "http://frontend:3000"
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /certs/gb10.crt
+        keyFile: /certs/gb10.key
+  certificates:
+    - certFile: /certs/gb10.crt
+      keyFile: /certs/gb10.key

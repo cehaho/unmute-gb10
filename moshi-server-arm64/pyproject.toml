@@ -1,0 +1,24 @@
+# Environnement Python du TTS (partie Python de moshi-server), adapté ARM64 / GB10.
+# Écarts avec l'amont (kyutai-labs/moshi @ 4fae088, rust/moshi-server/pyproject.toml) :
+#  - torch pris sur l'index PyTorch cu130 (le torch aarch64 de PyPI est sans GPU) ;
+#  - xformers retiré (aucun paquet aarch64 ; sert seulement à un profileur optionnel).
+[project]
+name = "tts-python"
+version = "0.1.0"
+requires-python = "==3.12.8"
+dependencies = [
+    "moshi==0.2.13",
+    "torch==2.9.1",
+    "torchaudio==2.9.1",
+    "setuptools",
+    "pydantic",
+    "julius",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true

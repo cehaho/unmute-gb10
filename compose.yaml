@@ -1,0 +1,80 @@
+# Pile Dockge "unmute" : conversation vocale en français avec le Qwen4 de la pile llm.
+# Unmute (Kyutai) @ e348e567, adapté GB10 (ARM64). Démarrage MANUEL (pas de redémarrage automatique).
+# Accès : https://<adresse de la machine>:8443  (certificat local ; voir certs/generer-certificats.sh)
+# Le LLM est un serveur compatible OpenAI déjà en service sur l'hôte (ici Qwen4 sur le port 8888).
+# Réglages : fichier .env à côté de ce compose (voir .env.example) ; sans .env, les valeurs par défaut ci-dessous.
+services:
+  traefik:
+    image: traefik:v3.8.1
+    restart: "no"
+    command:
+      - "--providers.file.filename=/etc/traefik/dynamic.yml"
+      - "--entrypoints.websecure.address=:443"
+    ports:
+      - "${UNMUTE_PORT:-8443}:443"
+    volumes:
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - ./certs/gb10.crt:/certs/gb10.crt:ro
+      - ./certs/gb10.key:/certs/gb10.key:ro
+
+  frontend:
+    image: unmute-frontend:gb10
+    restart: "no"
+    build:
+      context: unmute-src/frontend/
+      dockerfile: ../../frontend-arm64/Dockerfile
+
+  backend:
+    image: unmute-backend:gb10
+    restart: "no"
+    build:
+      context: unmute-src/
+      dockerfile: ../backend-arm64/Dockerfile
+    environment:
+      KYUTAI_STT_URL: ws://stt:8080
+      KYUTAI_TTS_URL: ws://tts:8080
+      # LLM de l'hôte (host.docker.internal = la machine elle-même)
+      KYUTAI_LLM_URL: ${UNMUTE_LLM_URL:-http://host.docker.internal:8888}
+      KYUTAI_LLM_MODEL: ${UNMUTE_LLM_MODEL:-Qwen4-35B-FP8}
+      # Coupe le raisonnement pour les requêtes d'Unmute seulement (ajout local dans llm_utils.py)
+      KYUTAI_LLM_REASONING_EFFORT: ${UNMUTE_LLM_REASONING_EFFORT:-none}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./voices.yaml:/app/voices.yaml:ro
+
+  stt:
+    image: unmute-moshi-server:gb10
+    restart: "no"
+    build: &moshi-build
+      context: .
+      dockerfile: moshi-server-arm64/Dockerfile
+    command: ["worker", "--config", "configs/stt.toml"]
+    environment:
+      HUGGING_FACE_HUB_TOKEN: ${HUGGING_FACE_HUB_TOKEN:-}
+    volumes:
+      - ./volumes/hf-cache:/root/.cache/huggingface
+      - ./volumes/stt-logs:/tmp/unmute_logs
+    deploy: &gpu
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  tts:
+    image: unmute-moshi-server:gb10
+    restart: "no"
+    build: *moshi-build
+    command: ["worker", "--config", "configs/tts.toml"]
+    environment:
+      HUGGING_FACE_HUB_TOKEN: ${HUGGING_FACE_HUB_TOKEN:-}
+      # Seuls dossiers de voix autorisés (usage société). Ne jamais ajouter expresso/ ni ears/.
+      KYUTAI_VOICE_PATTERNS: "cml-tts/fr/*.safetensors,voice-donations/*.safetensors,vctk/*.safetensors"
+    volumes:
+      - ./volumes/hf-cache:/root/.cache/huggingface
+      - ./volumes/voices:/voices
+      - ./volumes/tts-logs:/tmp/unmute_logs
+      - ./config/tts.toml:/app/configs/tts.toml:ro
+    deploy: *gpu

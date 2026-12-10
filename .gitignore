@@ -1,0 +1,12 @@
+# Code d'Unmute : cloné et corrigé par installer.sh (non recopié ici)
+/unmute-src/
+# Modèles, voix et journaux téléchargés ou produits sur place
+/volumes/
+/tests/echantillons/
+# Certificats et clés : propres à chaque machine, créés par certs/generer-certificats.sh
+/certs/*.key
+/certs/*.crt
+/certs/*.srl
+/certs/*.csr
+# Réglages locaux
+.env

@@ -1,0 +1,33 @@
+# Personnages proposés dans l'interface d'Unmute (monté dans le service backend ; le redémarrer après modification).
+# Voix : UNIQUEMENT cml-tts/fr/ (CC-BY 4.0), voice-donations/ (CC0) ou vctk/ (CC-BY 4.0). Jamais expresso/ ni ears/.
+# Les 35 voix de cml-tts/fr/ sont chargées par le TTS : pour en essayer une autre, changer path_on_server.
+- name: Voix 1
+  good: true
+  instructions: &consigne
+    type: constant
+    language: fr
+    text: >-
+      Tu es un assistant vocal. Tu réponds toujours en français, en phrases courtes et naturelles,
+      comme dans une conversation. Pas de listes, pas de mise en forme.
+      Pour ton premier message, salue simplement et demande ce que tu peux faire.
+  source:
+    source_type: file
+    path_on_server: cml-tts/fr/1406_1028_000009-0003.wav
+    description: Voix du jeu de données CML-TTS (CC BY 4.0).
+    description_link: https://openslr.org/146/
+- name: Voix 2
+  good: true
+  instructions: *consigne
+  source:
+    source_type: file
+    path_on_server: cml-tts/fr/2154_2576_000020-0003.wav
+    description: Voix du jeu de données CML-TTS (CC BY 4.0).
+    description_link: https://openslr.org/146/
+- name: Voix 3
+  good: true
+  instructions: *consigne
+  source:
+    source_type: file
+    path_on_server: cml-tts/fr/7591_6742_000149-0002.wav
+    description: Voix du jeu de données CML-TTS (CC BY 4.0).
+    description_link: https://openslr.org/146/

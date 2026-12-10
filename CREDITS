@@ -1,0 +1,24 @@
+CRÉDITS ET LICENCES — unmute-gb10
+
+Logiciel
+- Unmute — © 2025 Kyutai — licence MIT — https://github.com/kyutai-labs/unmute
+  (cloné dans unmute-src/ par installer.sh, commit e348e567 ; écarts locaux dans patches/)
+- moshi-server / moshi — Kyutai — licences MIT et Apache-2.0 — https://github.com/kyutai-labs/moshi
+
+Modèles
+- Kyutai STT 1B en/fr (kyutai/stt-1b-en_fr) — Kyutai — CC BY 4.0
+  https://huggingface.co/kyutai/stt-1b-en_fr
+- Kyutai TTS 1.6B en/fr (kyutai/tts-1.6b-en_fr) — Kyutai — CC BY 4.0
+  https://huggingface.co/kyutai/tts-1.6b-en_fr
+
+Voix (empreintes distribuées par Kyutai : https://huggingface.co/kyutai/tts-voices)
+- cml-tts/fr/ — voix issues du jeu de données CML-TTS (https://openslr.org/146/) — CC BY 4.0
+- vctk/ — voix issues du jeu de données VCTK (https://datashare.ed.ac.uk/handle/10283/3443) — CC BY 4.0
+- voice-donations/ — Unmute Voice Donation Project (https://unmute.sh/voice-donation) — CC0
+
+Licence CC BY 4.0 : https://creativecommons.org/licenses/by/4.0/
+Les dossiers expresso/ et ears/ (usage non commercial) ne sont ni téléchargés ni utilisés.
+
+Portage ARM64 / CUDA 13
+- Recette de compilation de moshi-server inspirée du portage Jetson Thor de fcollonval (fork webscit/unmute) :
+  https://github.com/webscit/unmute/tree/ft/jetson-thor
