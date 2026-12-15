@@ -69,7 +69,7 @@ Renouvellement : `certs/generer-certificats.sh` puis redémarrer `traefik`. L'au
 
 - **moshi-server** (`moshi-server-arm64/`) : base CUDA 13, compilation depuis les sources avec candle 0.9.2 (la 0.9.1 ne connaît pas CUDA 13), cible sm_121, options ARM `fp16`/`fhm`, torch 2.9.1+cu130, `sphn` compilé sur place, `xformers` retiré.
 - **backend** (`backend-arm64/`) : `uv` récent, compilation de `sphn`.
-- **frontend** (`frontend-arm64/`) : Node 24.
+- **frontend** (`frontend-arm64/`) : Node 26.
 - **Code d'Unmute** : un seul correctif, `patches/coupure-raisonnement.patch` (variable `KYUTAI_LLM_REASONING_EFFORT`).
 - **Voix** : `telecharger_voix.py` ne récupère que les dossiers autorisés et respecte la limite de requêtes anonymes de Hugging Face.
 - **Pas de clonage de voix** : le modèle correspondant de Kyutai n'est pas public.

@@ -5,7 +5,7 @@
 # Réglages : fichier .env à côté de ce compose (voir .env.example) ; sans .env, les valeurs par défaut ci-dessous.
 services:
   traefik:
-    image: traefik:v3.8.1
+    image: traefik:v3.8.2
     restart: "no"
     command:
       - "--providers.file.filename=/etc/traefik/dynamic.yml"

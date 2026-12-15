@@ -7,7 +7,7 @@
 #    et refuse le fichier uv.lock.
 
 # ---------- Étape 1 : construction ----------
-FROM ghcr.io/astral-sh/uv:0.13.14-trixie AS construction
+FROM ghcr.io/astral-sh/uv:0.13.15-trixie AS construction
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential cmake pkg-config libssl-dev curl ca-certificates libopus-dev \
@@ -25,7 +25,7 @@ RUN --mount=type=bind,source=uv.lock,target=uv.lock \
     uv run --no-dev echo hello
 
 # ---------- Étape 2 : image finale ----------
-FROM ghcr.io/astral-sh/uv:0.13.14-trixie-slim
+FROM ghcr.io/astral-sh/uv:0.13.15-trixie-slim
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl ca-certificates libopus0 ffmpeg \

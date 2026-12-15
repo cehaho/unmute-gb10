@@ -1,7 +1,7 @@
 # moshi-server (STT + TTS Kyutai) pour GB10 : ARM64, GPU sm_121, CUDA 13.
 # L'amont (unmute-src/services/moshi-server/public.Dockerfile) ne gère que x86_64 / CUDA 12.
 # Recette inspirée du portage Jetson Thor (github.com/webscit/unmute, branche ft/jetson-thor) :
-#  - moshi-server compilé depuis les sources (kyutai-labs/moshi @ 4fae088, version 0.6.4, celle visée par Unmute)
+#  - moshi-server compilé depuis les sources (kyutai-labs/moshi @ e6a55d2, version 0.6.4)
 #    avec candle 0.9.2 au lieu de 0.9.1 : candle 0.9.1 (cudarc 0.16) ne connaît pas CUDA 13 ;
 #  - cible GPU sm_121 (CUDA_COMPUTE_CAP), options ARM fp16/fhm nécessaires à candle ;
 #  - torch 2.9.1+cu130 et sphn compilé sur place (voir pyproject.toml).
@@ -10,7 +10,7 @@
 # Contexte de construction : la racine du dépôt (voir compose.yaml).
 
 # ---------- Étape 1 : construction ----------
-FROM nvidia/cuda:13.0.2-devel-ubuntu24.04 AS construction
+FROM nvidia/cuda:13.0.3-devel-ubuntu24.04 AS construction
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
 ENV PATH="/root/.cargo/bin:$PATH"
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /uvx /bin/
 
 # sphn (audio, pas de paquet ARM64) est compilé sur place : il utilise l'Opus du système (libopus-dev) ;
 # à défaut il recompile Opus, ce que CMake 4 refuse sans ce réglage.
@@ -34,7 +34,7 @@ RUN uv sync --locked --project ./moshi-server --no-install-project --no-cache
 
 # Sources de moshi-server, passage à candle 0.9.2 (CUDA 13), options ARM.
 RUN git clone https://github.com/kyutai-labs/moshi.git /opt/moshi \
-    && cd /opt/moshi && git checkout 4fae088e130f6b44d489aefc0ef1836745e921de \
+    && cd /opt/moshi && git checkout e6a55d2722a65870ef52a6c9f6ecfc0e90f38362 \
     && cd rust \
     && sed -i -E 's/^(candle[a-z-]* = .*)"0\.9\.1"/\1"0.9.2"/' Cargo.toml \
     && grep -n '^candle' Cargo.toml \
@@ -53,7 +53,7 @@ RUN cd /opt/moshi/rust \
 
 # ---------- Étape 2 : image finale ----------
 # Image « runtime » : bibliothèques CUDA 13 (cuBLAS, cuRAND, NVRTC) sans les compilateurs.
-FROM nvidia/cuda:13.0.2-runtime-ubuntu24.04
+FROM nvidia/cuda:13.0.3-runtime-ubuntu24.04
 # gcc/g++ restent nécessaires à l'exécution : le TTS optimise son modèle avec torch.compile au démarrage.
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -61,7 +61,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl ca-certificates libssl3t64 libopus0 gcc g++ libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /uvx /bin/
 
 WORKDIR /app
 # Python géré par uv, environnement virtuel et binaire, aux mêmes chemins qu'à la construction.

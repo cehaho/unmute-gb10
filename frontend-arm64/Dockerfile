@@ -1,10 +1,10 @@
 # syntax=docker.io/docker/dockerfile:1
 # Frontend d'Unmute. Contexte de construction : unmute-src/frontend/ (voir compose.yaml).
-# Copie de unmute-src/frontend/Dockerfile avec un seul écart : Node 24 LTS au lieu de Node 18 (fin de vie).
-# Node 24 et non 26 : à partir de Node 25, corepack (utilisé ici pour pnpm) n'est plus fourni.
+# Copie de unmute-src/frontend/Dockerfile avec deux écarts : Node 26 LTS au lieu de Node 18 (fin de vie),
+# et corepack installé par npm (il n'est plus fourni avec Node depuis la version 25).
 # Taken from: https://github.com/vercel/next.js/tree/aebf26f7923c7c4da7734798048bf48d2e57b521/examples/with-docker
 
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 # Node 20+ essaie IPv4 et IPv6 en parallèle avec un délai de 250 ms par tentative : sur ce réseau (pas d'IPv6,
 # liaison chargée) les téléchargements échouent en ETIMEDOUT. On désactive ce mécanisme.
 ENV NODE_OPTIONS=--no-network-family-autoselection
@@ -17,7 +17,7 @@ WORKDIR /app
 
 # Install dependencies based on the preferred package manager
 COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* .npmrc* ./
-RUN corepack enable pnpm && pnpm i --frozen-lockfile
+RUN npm install -g corepack@0.37.0 && corepack enable pnpm && pnpm i --frozen-lockfile
 
 
 # Rebuild the source code only when needed
@@ -33,7 +33,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 ENV NEXT_PUBLIC_IN_DOCKER=true
 
-RUN corepack enable pnpm && pnpm run build
+RUN npm install -g corepack@0.37.0 && corepack enable pnpm && pnpm run build
 
 # Production image, copy all the files and run next
 FROM base AS runner
