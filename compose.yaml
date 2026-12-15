@@ -46,7 +46,7 @@ services:
   stt:
     image: unmute-moshi-server:gb10
     restart: "no"
-    build: &moshi-build
+    build:   # seule définition de construction de cette image ; le service tts la réutilise
       context: .
       dockerfile: moshi-server-arm64/Dockerfile
     command: ["worker", "--config", "configs/stt.toml"]
@@ -66,7 +66,9 @@ services:
   tts:
     image: unmute-moshi-server:gb10
     restart: "no"
-    build: *moshi-build
+    # Pas de « build » ici : l'image est construite par le service stt. Deux constructions de la même
+    # étiquette donnaient des identifiants différents et faisaient recréer les conteneurs sans raison.
+    pull_policy: never
     command: ["worker", "--config", "configs/tts.toml"]
     environment:
       HUGGING_FACE_HUB_TOKEN: ${HUGGING_FACE_HUB_TOKEN:-}

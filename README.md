@@ -33,13 +33,23 @@ git clone https://github.com/cehaho/unmute-gb10.git
 cd unmute-gb10
 ./installer.sh              # clone Unmute à la version testée, applique le correctif, crée le certificat
 cp .env.example .env        # facultatif : URL et nom du LLM, port
-./construire.sh             # construit les 3 images (20 à 40 min)
+./construire.sh             # construit les 3 images (environ 40 min)
 docker compose up -d        # 1er démarrage : ~6 Go de modèles et de voix à télécharger
 ```
 
 Avec [Dockge](https://github.com/louislam/dockge), cloner dans le dossier des piles (par exemple `/opt/stacks/unmute`) : la pile y apparaît.
 
 Vérification : `tests/tester.sh` synthétise un échantillon de chaque voix puis joue une courte conversation.
+
+## Mise à jour
+
+```bash
+./mettre-a-jour.sh
+```
+
+Le script récupère le dépôt, remet le code d'Unmute à la version visée avec le correctif, reconstruit les images, redémarre les services modifiés, attend qu'ils soient sains et lance le test. Il s'arrête à la première erreur et refuse de démarrer si la mémoire disponible est insuffisante. Il interrompt une conversation en cours.
+
+Il applique les versions figées dans ce dépôt. Monter la version d'Unmute, de moshi ou de CUDA reste une modification du dépôt, à tester : le portage ARM64 n'est pas garanti d'une version à l'autre.
 
 ## Micro et HTTPS
 
