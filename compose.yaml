@@ -43,6 +43,9 @@ services:
       KYUTAI_SMART_TURN_MODEL: ${UNMUTE_SMART_TURN_MODEL-/opt/smart-turn/smart-turn-v3.2-cpu.onnx}
       KYUTAI_SMART_TURN_SEUIL: ${UNMUTE_SMART_TURN_SEUIL:-0.5}
       KYUTAI_SMART_TURN_ATTENTE_MAX: ${UNMUTE_SMART_TURN_ATTENTE_MAX:-3.0}
+      # Vidange longue du STT quand le dernier mot reçu ne termine pas une phrase (ajout local,
+      # patches/vidange-stt.patch). Vide ou 0 = 0,5 s comme l'amont.
+      KYUTAI_STT_VIDANGE_LONGUE: ${UNMUTE_STT_VIDANGE_LONGUE-1.6}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
