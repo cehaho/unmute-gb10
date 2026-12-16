@@ -10,6 +10,8 @@ Modèles
   https://huggingface.co/kyutai/stt-1b-en_fr
 - Kyutai TTS 1.6B en/fr (kyutai/tts-1.6b-en_fr) — Kyutai — CC BY 4.0
   https://huggingface.co/kyutai/tts-1.6b-en_fr
+- Smart Turn v3.2 (pipecat-ai/smart-turn-v3) — Daily / Pipecat — BSD-2-Clause
+  https://huggingface.co/pipecat-ai/smart-turn-v3 (téléchargé à la construction de l'image backend)
 
 Voix (empreintes distribuées par Kyutai : https://huggingface.co/kyutai/tts-voices)
 - cml-tts/fr/ — voix issues du jeu de données CML-TTS (https://openslr.org/146/) — CC BY 4.0

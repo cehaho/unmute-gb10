@@ -40,6 +40,15 @@ COPY --from=construction /app/.venv /app/.venv
 COPY . .
 # Installe le projet lui-même dans l'environnement dès la construction : rien à télécharger au démarrage.
 RUN uv sync --no-dev --no-cache
+
+# Smart Turn v3.2 (pipecat-ai, BSD-2-Clause) : confirmation de fin de tour, voir patches/smart-turn.patch.
+# onnxruntime est ajouté hors uv.lock (celui de l'amont n'est pas modifié) ; « uv run » ne le retire pas.
+# Le modèle (8,7 Mo, CPU) est figé par révision et somme de contrôle. Inactif sans KYUTAI_SMART_TURN_MODEL.
+RUN uv pip install --no-cache --python /app/.venv/bin/python onnxruntime==1.32.0 \
+    && mkdir -p /opt/smart-turn \
+    && curl --fail --silent --show-error --location --retry 3 -o /opt/smart-turn/smart-turn-v3.2-cpu.onnx \
+       https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx \
+    && echo "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f  /opt/smart-turn/smart-turn-v3.2-cpu.onnx" | sha256sum -c -
 ENV HOSTNAME="0.0.0.0"
 
 HEALTHCHECK --start-period=60s --start-interval=5s --interval=30s \

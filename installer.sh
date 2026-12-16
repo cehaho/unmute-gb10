@@ -16,6 +16,8 @@ ETAT="$UNMUTE_COMMIT $(cat patches/*.patch | sha256sum | cut -d' ' -f1)"
 if [[ "$(cat unmute-src/.git/etat-gb10 2>/dev/null)" != "$ETAT" ]]; then
   git -C unmute-src cat-file -e "$UNMUTE_COMMIT^{commit}" 2>/dev/null || git -C unmute-src fetch -q origin
   git -C unmute-src checkout -q -f "$UNMUTE_COMMIT"
+  # Fichiers ajoutés par une version précédente des correctifs (sinon « git apply » refuse de les recréer).
+  git -C unmute-src clean -q -fd unmute
   for p in patches/*.patch; do
     git -C unmute-src apply "../$p"
     echo "Correctif appliqué : $p"

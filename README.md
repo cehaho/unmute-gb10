@@ -70,6 +70,7 @@ Renouvellement : `certs/generer-certificats.sh` puis redémarrer `traefik`. L'au
 |---|---|
 | LLM (URL, modèle), port | `.env` (voir `.env.example`) |
 | Raisonnement du LLM | `UNMUTE_LLM_REASONING_EFFORT` dans `.env` : envoyé en `reasoning_effort` aux seules requêtes d'Unmute (`none` par défaut ; vide pour ne rien envoyer) |
+| Fin de tour (Smart Turn) | `UNMUTE_SMART_TURN_MODEL`, `_SEUIL`, `_ATTENTE_MAX` dans `.env` ; `UNMUTE_SMART_TURN_MODEL=` pour le désactiver (redémarrer `backend`) |
 | Personnages, consignes, voix proposées | `voices.yaml` (redémarrer `backend`) |
 | Débit de parole | `padding_bonus` dans `config/tts.toml` : négatif = plus rapide (redémarrer `tts`) |
 | Dossiers de voix téléchargés | `KYUTAI_VOICE_PATTERNS` dans `compose.yaml` |
@@ -78,15 +79,17 @@ Renouvellement : `certs/generer-certificats.sh` puis redémarrer `traefik`. L'au
 ## Ce qui diffère de l'amont
 
 - **moshi-server** (`moshi-server-arm64/`) : base CUDA 13, compilation depuis les sources avec candle 0.9.2 (la 0.9.1 ne connaît pas CUDA 13), cible sm_121, options ARM `fp16`/`fhm`, torch 2.9.1+cu130, `sphn` compilé sur place, `xformers` retiré.
-- **backend** (`backend-arm64/`) : `uv` récent, compilation de `sphn`.
+- **backend** (`backend-arm64/`) : `uv` récent, compilation de `sphn`, `onnxruntime` et modèle Smart Turn v3.2 (8,7 Mo, CPU).
 - **frontend** (`frontend-arm64/`) : Node 26.
-- **Code d'Unmute** : un seul correctif, `patches/coupure-raisonnement.patch` (variable `KYUTAI_LLM_REASONING_EFFORT`).
+- **Code d'Unmute** : deux correctifs dans `patches/`.
+  - `coupure-raisonnement.patch` : variable `KYUTAI_LLM_REASONING_EFFORT`.
+  - `smart-turn.patch` : quand le STT annonce une pause, [Smart Turn](https://github.com/pipecat-ai/smart-turn) juge les 8 dernières secondes du micro ; si la phrase semble inachevée, Unmute attend (3 s au plus) au lieu de répondre. Expérimental : sur des voix de synthèse, il a évité une réponse prématurée sur une hésitation sur trois, et retardé de 3 s une réponse sur neuf.
 - **Voix** : `telecharger_voix.py` ne récupère que les dossiers autorisés et respecte la limite de requêtes anonymes de Hugging Face.
 - **Pas de clonage de voix** : le modèle correspondant de Kyutai n'est pas public.
 
 ## Licences
 
-Les fichiers de ce dépôt sont sous licence MIT. Unmute et moshi-server (Kyutai) : MIT / Apache-2.0. Modèles STT et TTS : CC BY 4.0.
+Les fichiers de ce dépôt sont sous licence MIT. Unmute et moshi-server (Kyutai) : MIT / Apache-2.0. Modèles STT et TTS : CC BY 4.0. Smart Turn : BSD-2-Clause.
 
 **Voix** : par défaut seuls `cml-tts/fr/` (CC BY 4.0), `vctk/` (CC BY 4.0) et `voice-donations/` (CC0) sont téléchargés. Les dossiers `expresso/` et `ears/` du dépôt de voix de Kyutai sont réservés à un usage non commercial : ne les ajoutez pas pour un usage professionnel.
 

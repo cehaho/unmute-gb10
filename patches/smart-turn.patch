@@ -1,0 +1,217 @@
+diff --git a/unmute/smart_turn.py b/unmute/smart_turn.py
+new file mode 100644
+index 0000000..d5a9c89
+--- /dev/null
++++ b/unmute/smart_turn.py
+@@ -0,0 +1,110 @@
++"""Ajout local (GB10) : confirmation de fin de tour par Smart Turn v3 (pipecat-ai, BSD-2-Clause).
++
++Le STT de Kyutai annonce une pause ; avant de donner la parole au LLM, on demande à Smart Turn
++si la phrase semble terminée, d'après les 8 dernières secondes du micro (intonation, rythme).
++Si elle ne l'est pas, on attend : soit l'utilisateur reprend, soit Smart Turn change d'avis,
++soit le silence dure KYUTAI_SMART_TURN_ATTENTE_MAX secondes et on répond quand même.
++
++Désactivé (comportement amont) tant que KYUTAI_SMART_TURN_MODEL n'est pas défini.
++Le calcul des entrées reproduit WhisperFeatureExtractor(chunk_length=8) de transformers,
++comme dans le code de référence de Smart Turn, sans dépendre de transformers.
++"""
++
++import os
++import threading
++from logging import getLogger
++
++import numpy as np
++
++logger = getLogger(__name__)
++
++SMART_TURN_MODEL = os.environ.get("KYUTAI_SMART_TURN_MODEL") or None
++# Probabilité « phrase terminée » à partir de laquelle on répond.
++SMART_TURN_SEUIL = float(os.environ.get("KYUTAI_SMART_TURN_SEUIL", "0.5"))
++# Silence au bout duquel on répond même si Smart Turn juge la phrase inachevée.
++SMART_TURN_ATTENTE_MAX_SEC = float(
++    os.environ.get("KYUTAI_SMART_TURN_ATTENTE_MAX", "3.0")
++)
++# Intervalle entre deux évaluations pendant une même pause.
++SMART_TURN_INTERVALLE_SEC = 0.2
++
++_FREQ_MODELE = 16000
++_FENETRE_SEC = 8
++_N_FFT = 400
++_PAS = 160
++
++_verrou = threading.Lock()
++_session = None
++_filtres_mel = None
++
++
++def _charger():
++    """Charge le modèle ONNX et les filtres mel une seule fois pour tout le backend."""
++    global _session, _filtres_mel
++    with _verrou:
++        if _session is None:
++            import librosa
++            import onnxruntime as ort
++
++            options = ort.SessionOptions()
++            options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
++            options.inter_op_num_threads = 1
++            options.intra_op_num_threads = 2
++            options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
++            _filtres_mel = librosa.filters.mel(
++                sr=_FREQ_MODELE, n_fft=_N_FFT, n_mels=80
++            ).astype(np.float64)
++            _session = ort.InferenceSession(
++                SMART_TURN_MODEL,
++                sess_options=options,
++                providers=["CPUExecutionProvider"],
++            )
++            logger.info("Smart Turn chargé : %s", SMART_TURN_MODEL)
++    return _session, _filtres_mel
++
++
++def entrees_whisper(audio_16k: np.ndarray, filtres_mel: np.ndarray) -> np.ndarray:
++    """Spectrogramme log-mel de Whisper pour exactement 8 s d'audio à 16 kHz -> (1, 80, 800)."""
++    x = audio_16k.astype(np.float64)
++    x = (x - x.mean()) / np.sqrt(x.var() + 1e-7)
++    x = np.pad(x, _N_FFT // 2, mode="reflect")
++    fenetre = np.hanning(_N_FFT + 1)[:-1]
++    trames = np.lib.stride_tricks.sliding_window_view(x, _N_FFT)[::_PAS]
++    puissance = np.abs(np.fft.rfft(trames * fenetre, axis=1)) ** 2
++    log_mel = np.log10(np.maximum(filtres_mel @ puissance.T, 1e-10))[:, :-1]
++    log_mel = np.maximum(log_mel, log_mel.max() - 8.0)
++    return ((log_mel + 4.0) / 4.0).astype(np.float32)[None]
++
++
++class SmartTurn:
++    """Garde les 8 dernières secondes du micro d'une conversation et les fait juger."""
++
++    def __init__(self, frequence: int) -> None:
++        self.frequence = frequence
++        self._tampon = np.zeros(_FENETRE_SEC * frequence, dtype=np.float32)
++        _charger()
++
++    def ajouter(self, audio: np.ndarray) -> None:
++        n = audio.shape[0]
++        if n >= self._tampon.shape[0]:
++            self._tampon[:] = audio[-self._tampon.shape[0] :]
++        else:
++            self._tampon[:-n] = self._tampon[n:]
++            self._tampon[-n:] = audio
++
++    def probabilite_fin_de_tour(self) -> float:
++        """Probabilité que la phrase soit terminée. Bloquant (~10-30 ms) : à lancer hors boucle."""
++        from scipy.signal import resample_poly
++
++        session, filtres_mel = _charger()
++        audio = self._tampon.copy()
++        if self.frequence != _FREQ_MODELE:
++            pgcd = int(np.gcd(self.frequence, _FREQ_MODELE))
++            audio = resample_poly(
++                audio, _FREQ_MODELE // pgcd, self.frequence // pgcd
++            )
++        audio = audio[-_FENETRE_SEC * _FREQ_MODELE :]
++        sorties = session.run(
++            None, {"input_features": entrees_whisper(audio, filtres_mel)}
++        )
++        return float(np.asarray(sorties[0]).reshape(-1)[0])
+diff --git a/unmute/unmute_handler.py b/unmute/unmute_handler.py
+index cad9af0..aa03c05 100644
+--- a/unmute/unmute_handler.py
++++ b/unmute/unmute_handler.py
+@@ -36,6 +36,13 @@ from unmute.llm.llm_utils import (
+ )
+ from unmute.quest_manager import Quest, QuestManager
+ from unmute.recorder import Recorder
++from unmute.smart_turn import (
++    SMART_TURN_ATTENTE_MAX_SEC,
++    SMART_TURN_INTERVALLE_SEC,
++    SMART_TURN_MODEL,
++    SMART_TURN_SEUIL,
++    SmartTurn,
++)
+ from unmute.service_discovery import find_instance
+ from unmute.stt.speech_to_text import SpeechToText, STTMarkerMessage
+ from unmute.timer import Stopwatch
+@@ -95,6 +102,11 @@ class UnmuteHandler(AsyncStreamHandler):
+         self.stt_end_of_flush_time: float | None = None
+         self.stt_flush_timer = Stopwatch()
+ 
++        # Ajout local (GB10) : confirmation de fin de tour par Smart Turn (voir smart_turn.py).
++        self.smart_turn = SmartTurn(SAMPLE_RATE) if SMART_TURN_MODEL else None
++        self.smart_turn_debut_pause: float | None = None
++        self.smart_turn_derniere_evaluation: float = 0
++
+         self.tts_voice: str | None = None  # Stored separately because TTS is restarted
+         self.tts_output_stopwatch = Stopwatch()
+ 
+@@ -334,10 +346,12 @@ class UnmuteHandler(AsyncStreamHandler):
+             self.debug_dict["timing"] = {}
+ 
+         await stt.send_audio(array)
++        if self.smart_turn is not None:
++            self.smart_turn.ajouter(float_audio)
+         if self.stt_end_of_flush_time is None:
+             await self.detect_long_silence()
+ 
+-            if self.determine_pause():
++            if self.determine_pause() and await self.smart_turn_confirme():
+                 logger.info("Pause detected")
+                 await self.output_queue.put(ora.InputAudioBufferSpeechStopped())
+ 
+@@ -369,6 +383,56 @@ class UnmuteHandler(AsyncStreamHandler):
+                 )
+                 await self._generate_response()
+ 
++    async def smart_turn_confirme(self) -> bool:
++        """Ajout local (GB10) : le STT annonce une pause ; Smart Turn dit si la phrase est finie.
++
++        Renvoie toujours True si Smart Turn est désactivé (comportement amont).
++        """
++        if self.smart_turn is None:
++            return True
++        maintenant = self.audio_received_sec()
++        if (
++            self.smart_turn_debut_pause is None
++            # Pause précédente abandonnée (l'utilisateur a repris) : on repart de zéro.
++            or maintenant - self.smart_turn_derniere_evaluation
++            > 4 * SMART_TURN_INTERVALLE_SEC
++        ):
++            self.smart_turn_debut_pause = maintenant
++        elif maintenant - self.smart_turn_debut_pause >= SMART_TURN_ATTENTE_MAX_SEC:
++            logger.info(
++                "Smart Turn : phrase jugée inachevée, mais %.1f s de silence : on répond",
++                maintenant - self.smart_turn_debut_pause,
++            )
++            self.smart_turn_debut_pause = None
++            return True
++        elif (
++            maintenant - self.smart_turn_derniere_evaluation
++            < SMART_TURN_INTERVALLE_SEC
++        ):
++            return False
++        self.smart_turn_derniere_evaluation = maintenant
++        probabilite = await asyncio.to_thread(self.smart_turn.probabilite_fin_de_tour)
++        attente = maintenant - self.smart_turn_debut_pause
++        self.debug_dict["smart_turn_probabilite"] = probabilite
++        # L'état a pu changer pendant le calcul (nouveau mot du STT) : on revérifie.
++        if not self.determine_pause():
++            logger.info("Smart Turn : l'utilisateur a repris (p=%.2f ignorée)", probabilite)
++            return False
++        if probabilite >= SMART_TURN_SEUIL:
++            logger.info(
++                "Smart Turn : fin de tour confirmée (p=%.2f, attente %.1f s)",
++                probabilite,
++                attente,
++            )
++            self.smart_turn_debut_pause = None
++            return True
++        logger.info(
++            "Smart Turn : fin de tour refusée (p=%.2f, attente %.1f s)",
++            probabilite,
++            attente,
++        )
++        return False
++
+     def determine_pause(self) -> bool:
+         stt = self.stt
+         if stt is None:

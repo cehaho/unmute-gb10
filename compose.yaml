@@ -38,6 +38,11 @@ services:
       KYUTAI_LLM_MODEL: ${UNMUTE_LLM_MODEL:-Qwen4-35B-FP8}
       # Coupe le raisonnement pour les requêtes d'Unmute seulement (ajout local dans llm_utils.py)
       KYUTAI_LLM_REASONING_EFFORT: ${UNMUTE_LLM_REASONING_EFFORT:-none}
+      # Smart Turn : confirme la fin de tour annoncée par le STT (ajout local, unmute/smart_turn.py).
+      # Vide dans .env (UNMUTE_SMART_TURN_MODEL=) = désactivé, comportement d'origine d'Unmute.
+      KYUTAI_SMART_TURN_MODEL: ${UNMUTE_SMART_TURN_MODEL-/opt/smart-turn/smart-turn-v3.2-cpu.onnx}
+      KYUTAI_SMART_TURN_SEUIL: ${UNMUTE_SMART_TURN_SEUIL:-0.5}
+      KYUTAI_SMART_TURN_ATTENTE_MAX: ${UNMUTE_SMART_TURN_ATTENTE_MAX:-3.0}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
